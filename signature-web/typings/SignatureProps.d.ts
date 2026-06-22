@@ -4,7 +4,7 @@
  * @author Mendix Widgets Framework Team
  */
 import { CSSProperties } from "react";
-import { ListValue, ListActionValue, ListAttributeValue, ListExpressionValue } from "mendix";
+import { ActionValue, DynamicValue, EditableValue } from "mendix";
 
 export type SignatureModeEnum = "draw" | "type";
 
@@ -19,7 +19,6 @@ export interface SignatureContainerProps {
     class: string;
     style?: CSSProperties;
     tabIndex?: number;
-    dataSource: ListValue;
     signatureMode: SignatureModeEnum;
     showModeToggle: boolean;
     typeFontFamily: string;
@@ -27,18 +26,18 @@ export interface SignatureContainerProps {
     typePlaceholder: string;
     penType: PenTypeEnum;
     penColor: string;
-    hasSignatureAttribute?: ListExpressionValue<boolean>;
+    hasSignatureAttribute?: DynamicValue<boolean>;
     showClearButton: boolean;
     showSaveButton: boolean;
-    saveButtonCaption?: ListExpressionValue<string>;
+    saveButtonCaption?: DynamicValue<string>;
     saveButtonCaptionDefault: string;
-    onSaveAction?: ListActionValue;
+    onSaveAction?: ActionValue;
     showHeader: boolean;
-    headerText?: ListExpressionValue<string>;
+    headerText?: DynamicValue<string>;
     headerTextDefault: string;
     showWatermark: boolean;
-    base64Attribute?: ListAttributeValue<string>;
-    watermarkAttribute?: ListAttributeValue<string>;
+    base64Attribute: EditableValue<string>;
+    watermarkAttribute?: EditableValue<string>;
     widthUnit: WidthUnitEnum;
     width: number;
     heightUnit: HeightUnitEnum;
@@ -61,7 +60,6 @@ export interface SignaturePreviewProps {
     readOnly: boolean;
     renderMode: "design" | "xray" | "structure";
     translate: (text: string) => string;
-    dataSource: {} | { caption: string } | { type: string } | null;
     signatureMode: SignatureModeEnum;
     showModeToggle: boolean;
     typeFontFamily: string;

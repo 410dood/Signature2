@@ -1,38 +1,27 @@
 import { CSSProperties, createElement, ReactElement, useCallback, useMemo, useRef } from "react";
-import {
-    EditableValue,
-    ListActionValue,
-    ListAttributeValue,
-    ListExpressionValue,
-    ListValue,
-    ObjectItem,
-    ValueStatus
-} from "mendix";
+import { ActionValue, DynamicValue, EditableValue, ValueStatus } from "mendix";
 
 import { Dimensions } from "./SizeContainer";
-import Utils from "../utils/Utils";
 import { penOptions, Signature as SignatureCanvas } from "./Signature";
 
 export interface SignatureContainerProps extends Dimensions {
     className: string;
     wrapperStyle?: CSSProperties;
-    readOnly: boolean;
-    dataSource?: ListValue;
-    hasSignatureAttribute?: ListExpressionValue<boolean>;
     friendlyId: string;
     signatureMode: "draw" | "type";
     showModeToggle: boolean;
     showClearButton: boolean;
     showSaveButton: boolean;
-    saveButtonCaption?: ListExpressionValue<string>;
+    saveButtonCaption?: DynamicValue<string>;
     saveButtonCaptionDefault: string;
-    onSaveAction?: ListActionValue;
+    onSaveAction?: ActionValue;
     showHeader: boolean;
-    headerText?: ListExpressionValue<string>;
+    headerText?: DynamicValue<string>;
     headerTextDefault: string;
-    base64Attribute?: ListAttributeValue<string>;
+    base64Attribute?: EditableValue<string>;
+    hasSignatureAttribute?: DynamicValue<boolean>;
     showWatermark: boolean;
-    watermarkAttribute?: ListAttributeValue<string>;
+    watermarkAttribute?: EditableValue<string>;
     typeFontFamily: string;
     typeFontSize: number;
     typePlaceholder: string;
@@ -45,20 +34,19 @@ export interface SignatureContainerProps extends Dimensions {
     penColor: string;
 }
 
-function resolveObjectItem(dataSource?: ListValue): ObjectItem | undefined {
-    if (!dataSource) {
-        return undefined;
-    }
-    return dataSource.status === ValueStatus.Available ? dataSource.items?.[0] : undefined;
+// Returns the raw base64 payload of a data URL (everything after "base64,"). If the input has
+// no such prefix it is returned unchanged. The signature is stored as raw base64 so the On save
+// action can decode it directly, without any prefix stripping.
+function toRawBase64(dataUrl: string): string {
+    const marker = "base64,";
+    const index = dataUrl.indexOf(marker);
+    return index >= 0 ? dataUrl.slice(index + marker.length) : dataUrl;
 }
 
 export function SignatureContainer(props: SignatureContainerProps): ReactElement {
     const {
-        dataSource,
-        hasSignatureAttribute,
         wrapperStyle,
         className,
-        readOnly,
         friendlyId,
         signatureMode,
         showModeToggle,
@@ -71,6 +59,7 @@ export function SignatureContainer(props: SignatureContainerProps): ReactElement
         headerText,
         headerTextDefault,
         base64Attribute,
+        hasSignatureAttribute,
         showWatermark,
         watermarkAttribute,
         typeFontFamily,
@@ -88,156 +77,115 @@ export function SignatureContainer(props: SignatureContainerProps): ReactElement
         height,
         heightUnit
     } = props;
-    const mxObject = useMemo<ObjectItem | undefined>(() => resolveObjectItem(dataSource), [dataSource]);
-    const signatureAttribute = useMemo(() => {
-        if (!mxObject || !hasSignatureAttribute) {
-            return undefined;
-        }
-        return hasSignatureAttribute.get(mxObject);
-    }, [hasSignatureAttribute, mxObject]);
 
+    // The Base64 attribute is the persistence target, so the widget is effectively read-only
+    // whenever that attribute cannot be written: a non-editable/read-only data view, missing
+    // write access, or the value not yet loaded. Deriving read-only from the attribute keeps the
+    // drawing surface, controls and Save button honest about whether a signature can be stored
+    // (Mendix surfaces Editability as EditableValue.readOnly, not as a top-level widget prop).
+    const attributeWritable =
+        !!base64Attribute && base64Attribute.status === ValueStatus.Available && !base64Attribute.readOnly;
+    const isReadOnly = !attributeWritable;
+
+    // The widget binds to the data-view context object. The On save action is the only
+    // persistence path, so warn at design/run time if it is missing.
     const alertMessage = useMemo(() => {
-        if (!mxObject) {
-            return `${friendlyId}: Data source is empty.`;
+        if (!onSaveAction) {
+            return `${friendlyId}: Configure an On save action so the signature can be persisted.`;
         }
         return "";
-    }, [friendlyId, mxObject]);
-
-    const isReadOnly = useMemo(() => {
-        return readOnly || !mxObject;
-    }, [mxObject, readOnly]);
-
-    const watermarkValue = useMemo<EditableValue<string> | undefined>(() => {
-        if (!mxObject || !watermarkAttribute) {
-            return undefined;
-        }
-        return watermarkAttribute.get(mxObject);
-    }, [mxObject, watermarkAttribute]);
+    }, [friendlyId, onSaveAction]);
 
     const watermarkText = useMemo(() => {
-        if (!watermarkValue || watermarkValue.status !== ValueStatus.Available) {
+        if (!watermarkAttribute || watermarkAttribute.status !== ValueStatus.Available) {
             return "";
         }
-        return watermarkValue.value ?? "";
-    }, [watermarkValue]);
+        return watermarkAttribute.value ?? "";
+    }, [watermarkAttribute]);
 
     const handleWatermarkChange = useCallback(
         (value: string): void => {
-            if (!watermarkValue || watermarkValue.status !== ValueStatus.Available || watermarkValue.readOnly) {
+            if (
+                !watermarkAttribute ||
+                watermarkAttribute.status !== ValueStatus.Available ||
+                watermarkAttribute.readOnly
+            ) {
                 return;
             }
-            watermarkValue.setValue(value);
+            watermarkAttribute.setValue(value);
         },
-        [watermarkValue]
+        [watermarkAttribute]
     );
 
     const saveButtonCaptionText = useMemo(() => {
-        if (!mxObject || !saveButtonCaption) {
+        if (!saveButtonCaption || saveButtonCaption.status !== ValueStatus.Available) {
             return saveButtonCaptionDefault;
         }
-        const captionValue = saveButtonCaption.get(mxObject);
-        if (captionValue.status !== ValueStatus.Available) {
-            return saveButtonCaptionDefault;
-        }
-        return captionValue.value !== "" ? captionValue.value : saveButtonCaptionDefault;
-    }, [mxObject, saveButtonCaption, saveButtonCaptionDefault]);
+        return saveButtonCaption.value !== "" ? saveButtonCaption.value : saveButtonCaptionDefault;
+    }, [saveButtonCaption, saveButtonCaptionDefault]);
 
     const headerTextValue = useMemo(() => {
-        if (!mxObject || !headerText) {
+        if (!headerText || headerText.status !== ValueStatus.Available) {
             return headerTextDefault;
         }
-        const headerValue = headerText.get(mxObject);
-        if (headerValue.status !== ValueStatus.Available) {
-            return headerTextDefault;
-        }
-        return headerValue.value !== "" ? headerValue.value : headerTextDefault;
-    }, [mxObject, headerText, headerTextDefault]);
-
-    const saveAction = useMemo(() => {
-        if (!mxObject || !onSaveAction) {
-            return undefined;
-        }
-        return onSaveAction.get(mxObject);
-    }, [mxObject, onSaveAction]);
-
-    const base64Value = useMemo<EditableValue<string> | undefined>(() => {
-        if (!mxObject || !base64Attribute) {
-            return undefined;
-        }
-        return base64Attribute.get(mxObject);
-    }, [mxObject, base64Attribute]);
+        return headerText.value !== "" ? headerText.value : headerTextDefault;
+    }, [headerText, headerTextDefault]);
 
     const setBase64Value = useCallback(
-        (value: string): void => {
-            if (!base64Value || base64Value.status !== ValueStatus.Available || base64Value.readOnly) {
-                return;
+        (value: string): boolean => {
+            if (!base64Attribute || base64Attribute.status !== ValueStatus.Available || base64Attribute.readOnly) {
+                return false;
             }
-            base64Value.setValue(value);
+            base64Attribute.setValue(value);
+            return true;
         },
-        [base64Value]
-    );
-
-    const generateFileName = useCallback((guid: string): string => {
-        return `signature-${guid}.png`;
-    }, []);
-
-    const saveDocument = useCallback(
-        (base64Uri: string, onSuccess?: () => void): void => {
-            if (!base64Uri || !mxObject) {
-                return;
-            }
-            mx.data.saveDocument(
-                mxObject.id,
-                generateFileName(mxObject.id),
-                {},
-                Utils.convertUrlToBlob(base64Uri),
-                () => {
-                    if (onSuccess) {
-                        onSuccess();
-                    }
-                },
-                (err: { message: string }) => mx.ui.error(`Error saving signature: ${err.message}`)
-            );
-        },
-        [generateFileName, mxObject]
+        [base64Attribute]
     );
 
     const lastSignatureDataUrlRef = useRef<string | undefined>();
 
     const handleSignEnd = useCallback(
         (base64Uri?: string): void => {
-            if (!base64Uri || !mxObject || isReadOnly) {
+            if (!base64Uri || isReadOnly) {
                 return;
             }
             lastSignatureDataUrlRef.current = base64Uri;
-            setBase64Value(base64Uri);
-            saveDocument(base64Uri);
+            // Progressive update; a failed write here is surfaced on Save, not on every stroke.
+            setBase64Value(toRawBase64(base64Uri));
         },
-        [isReadOnly, mxObject, saveDocument, setBase64Value]
+        [isReadOnly, setBase64Value]
     );
 
     const handleSave = useCallback(
         (base64Uri?: string): void => {
             const dataUrl = base64Uri || lastSignatureDataUrlRef.current;
             const executeAction = (): void => {
-                if (!isReadOnly && saveAction?.canExecute) {
-                    saveAction.execute();
+                if (!isReadOnly && onSaveAction?.canExecute) {
+                    onSaveAction.execute();
                 }
             };
             if (dataUrl) {
-                setBase64Value(dataUrl);
-                saveDocument(dataUrl, executeAction);
+                // The Base64 attribute is the only persistence carrier, so fail loudly (rather than
+                // a silent no-op + "success") if it cannot be written.
+                const written = setBase64Value(toRawBase64(dataUrl));
+                if (!written) {
+                    mx.ui.error(
+                        `${friendlyId}: Could not store the signature in the Base64 attribute (it may be read-only or not yet available). The signature was not saved.`
+                    );
+                    return;
+                }
+                executeAction();
                 return;
             }
             executeAction();
         },
-        [isReadOnly, saveAction, saveDocument, setBase64Value]
+        [friendlyId, isReadOnly, onSaveAction, setBase64Value]
     );
 
     const clearSignature =
-        signatureAttribute?.status === ValueStatus.Available ? signatureAttribute.value === false : false;
+        hasSignatureAttribute?.status === ValueStatus.Available ? hasSignatureAttribute.value === false : false;
 
-    const shouldShowWatermark = showWatermark && !!watermarkValue;
+    const shouldShowWatermark = showWatermark && !!watermarkAttribute;
 
     const shouldShowControls = !isReadOnly;
 
@@ -259,13 +207,13 @@ export function SignatureContainer(props: SignatureContainerProps): ReactElement
         saveButtonCaption: saveButtonCaptionText,
         saveButtonCaptionDefault,
         onSave: handleSave,
-        isSaveEnabled: !!saveAction?.canExecute && !isReadOnly,
+        isSaveEnabled: !!onSaveAction?.canExecute && !isReadOnly,
         showHeader,
         headerText: headerTextValue,
         showWatermark: shouldShowWatermark,
         watermarkText,
         onWatermarkChange: handleWatermarkChange,
-        isWatermarkReadOnly: isReadOnly || !!watermarkValue?.readOnly,
+        isWatermarkReadOnly: isReadOnly || !!watermarkAttribute?.readOnly,
         typeFontFamily,
         typeFontSize,
         typePlaceholder,
