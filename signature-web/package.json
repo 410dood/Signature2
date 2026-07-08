@@ -1,7 +1,7 @@
 {
   "name": "signature-web",
   "widgetName": "SignatureWeb",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "description": "React compatible version of signature widget.",
   "author": "Olari",
   "engines": {
@@ -33,20 +33,19 @@
   },
   "dependencies": {
     "classnames": "^2.5.1",
-    "react-resize-detector": "^9.1.1",
     "signature_pad": "4.0.0"
   },
   "devDependencies": {
-    "@mendix/pluggable-widgets-tools": "^11.3.0"
+    "@mendix/pluggable-widgets-tools": "11.8.1"
   },
   "resolutions": {
-    "react": "^18.2.0",
-    "@types/react": "^18.2.0",
-    "react-native": "0.72.7"
+    "react": "19.0.0",
+    "@types/react": "19.0.0",
+    "react-native": "0.78.2"
   },
   "overrides": {
-    "react": "^18.2.0",
-    "@types/react": "^18.2.0",
-    "react-native": "0.72.7"
+    "react": "19.0.0",
+    "@types/react": "19.0.0",
+    "react-native": "0.78.2"
   }
 }

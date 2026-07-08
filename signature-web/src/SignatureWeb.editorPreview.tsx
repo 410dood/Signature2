@@ -1,4 +1,4 @@
-import { createElement, ReactElement } from "react";
+import { ReactElement } from "react";
 
 import { SignaturePreviewProps } from "../typings/SignatureProps";
 import { Signature as SignatureCanvas } from "./components/Signature";

@@ -1,4 +1,4 @@
-import { createElement, ReactElement } from "react";
+import { ReactElement } from "react";
 
 import { SignatureContainer } from "./components/SignatureContainer";
 import { SignatureContainerProps } from "../typings/SignatureProps";

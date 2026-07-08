@@ -1,4 +1,4 @@
-import { createElement, FC, PropsWithChildren } from "react";
+import { FC, PropsWithChildren } from "react";
 import classNames from "classnames";
 
 export interface AlertProps extends PropsWithChildren {

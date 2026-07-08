@@ -142,7 +142,7 @@ export function SignatureContainer(props: SignatureContainerProps): ReactElement
         [base64Attribute]
     );
 
-    const lastSignatureDataUrlRef = useRef<string | undefined>();
+    const lastSignatureDataUrlRef = useRef<string | undefined>(undefined);
 
     const handleSignEnd = useCallback(
         (base64Uri?: string): void => {

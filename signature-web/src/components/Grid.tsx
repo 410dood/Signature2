@@ -1,4 +1,4 @@
-import { createElement, FC } from "react";
+import { FC } from "react";
 
 export interface GridBackgroundProps {
     gridCellWidth: number;

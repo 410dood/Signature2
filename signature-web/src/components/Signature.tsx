@@ -1,9 +1,8 @@
-import { ChangeEvent, createElement, PureComponent, ReactNode } from "react";
+import { ChangeEvent, PureComponent, ReactNode } from "react";
 
 // @ts-expect-error signature_pad has no types
 import SignaturePad, { IOptions } from "signature_pad";
 import classNames from "classnames";
-import ReactResizeDetector from "react-resize-detector";
 
 import { Alert } from "./Alert";
 import { Grid } from "./Grid";
@@ -56,6 +55,7 @@ export class Signature extends PureComponent<SignatureProps, SignatureState> {
     private canvasNode: HTMLCanvasElement | null = null;
     // @ts-expect-error signature_pad has no types
     private signaturePad: SignaturePad;
+    private resizeObserver: ResizeObserver | null = null;
 
     constructor(props: SignatureProps) {
         super(props);
@@ -89,7 +89,6 @@ export class Signature extends PureComponent<SignatureProps, SignatureState> {
                     />
                     {this.renderWatermark()}
                 </div>
-                <ReactResizeDetector handleWidth handleHeight onResize={this.onResize} />
             </SizeContainer>
         );
     }
@@ -171,6 +170,27 @@ export class Signature extends PureComponent<SignatureProps, SignatureState> {
                 ...this.signaturePadOptions()
             });
             this.applyMode();
+            this.observeResize();
+        }
+    }
+
+    componentWillUnmount(): void {
+        if (this.resizeObserver) {
+            this.resizeObserver.disconnect();
+            this.resizeObserver = null;
+        }
+    }
+
+    // Replaces react-resize-detector (which relied on ReactDOM.findDOMNode,
+    // removed in React 19 / Mendix 11). Observes the canvas's parent directly.
+    private observeResize(): void {
+        const target = this.canvasNode ? this.canvasNode.parentElement : null;
+        if (target && typeof ResizeObserver !== "undefined") {
+            this.resizeObserver = new ResizeObserver(() => this.onResize());
+            this.resizeObserver.observe(target);
+        } else {
+            // Fallback when ResizeObserver is unavailable: size the canvas once.
+            this.onResize();
         }
     }
 
@@ -211,7 +231,7 @@ export class Signature extends PureComponent<SignatureProps, SignatureState> {
                 this.canvasNode && this.canvasNode.parentElement ? this.canvasNode.parentElement.offsetHeight : 0;
             if (this.state.mode === "type") {
                 this.renderTypedSignature(this.state.typedText);
-            } else {
+            } else if (this.signaturePad) {
                 const data = this.signaturePad.toData();
                 this.signaturePad.clear();
                 this.signaturePad.fromData(data);
