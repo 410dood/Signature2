@@ -13,6 +13,10 @@ import "../ui/Signature.scss";
 export interface SignatureProps extends Dimensions {
     className: string;
     alertMessage?: string;
+    /** Why Save did nothing (empty pad). Shown under the pad, never over the drawing area. */
+    validationMessage?: string;
+    /** The user started to sign (first stroke ended, or a name typed): the validation message can go. */
+    onValidationClear?: () => void;
     clearSignature: boolean;
     showGrid: boolean;
     gridCellWidth: number;
@@ -32,6 +36,11 @@ export interface SignatureProps extends Dimensions {
     saveButtonCaptionDefault?: string;
     onSave?: (imageUrl?: string) => void;
     isSaveEnabled?: boolean;
+    /** "footer": Save (and Cancel) sit in a row under the pad instead of the toolbar. Default "toolbar". */
+    saveButtonPlacement?: "toolbar" | "footer";
+    cancelButtonCaption?: string;
+    /** Footer placement only: when set, a Cancel button is shown left of Save. */
+    onCancel?: () => void;
     showHeader: boolean;
     headerText?: string;
     showWatermark: boolean;
@@ -49,6 +58,9 @@ interface SignatureState {
     mode: "draw" | "type";
     typedText: string;
     hasSignature: boolean;
+    /** A stroke began while the validation message was showing: hide it at once (it is removed when the
+     *  stroke ends, so the canvas is not resized under the pen). */
+    messageDismissed: boolean;
 }
 
 export class Signature extends PureComponent<SignatureProps, SignatureState> {
@@ -62,7 +74,8 @@ export class Signature extends PureComponent<SignatureProps, SignatureState> {
         this.state = {
             mode: props.signatureMode,
             typedText: "",
-            hasSignature: false
+            hasSignature: false,
+            messageDismissed: false
         };
     }
 
@@ -89,6 +102,8 @@ export class Signature extends PureComponent<SignatureProps, SignatureState> {
                     />
                     {this.renderWatermark()}
                 </div>
+                {this.renderValidationMessage()}
+                {this.renderFooter()}
             </SizeContainer>
         );
     }
@@ -100,6 +115,22 @@ export class Signature extends PureComponent<SignatureProps, SignatureState> {
         return <div className="widget-signature-header">{this.props.headerText}</div>;
     }
 
+    private renderValidationMessage(): ReactNode {
+        if (!this.props.validationMessage || this.props.readOnly) {
+            return null;
+        }
+        return (
+            <div
+                className={classNames("widget-signature-message", {
+                    "widget-signature-message--dismissed": this.state.messageDismissed
+                })}
+                role="alert"
+            >
+                {this.props.validationMessage}
+            </div>
+        );
+    }
+
     private renderControls(): ReactNode {
         if (this.props.readOnly) {
             return null;
@@ -108,7 +139,7 @@ export class Signature extends PureComponent<SignatureProps, SignatureState> {
         const showToggle = this.props.showModeToggle;
         const showInput = this.state.mode === "type";
         const showClear = this.props.showClearButton;
-        const showSave = this.props.showSaveButton;
+        const showSave = this.props.showSaveButton && this.props.saveButtonPlacement !== "footer";
 
         if (!showToggle && !showInput && !showClear && !showSave) {
             return null;
@@ -151,13 +182,44 @@ export class Signature extends PureComponent<SignatureProps, SignatureState> {
                 {showSave ? (
                     <button
                         type="button"
-                        className="widget-signature-save"
+                        className={classNames("widget-signature-save", {
+                            "widget-signature-save--empty": !this.state.hasSignature
+                        })}
                         onClick={this.handleSaveClick}
                         disabled={!this.props.isSaveEnabled}
                     >
                         {this.props.saveButtonCaption || this.props.saveButtonCaptionDefault || "Save"}
                     </button>
                 ) : null}
+            </div>
+        );
+    }
+
+    private renderFooter(): ReactNode {
+        if (this.props.readOnly || !this.props.showSaveButton || this.props.saveButtonPlacement !== "footer") {
+            return null;
+        }
+        return (
+            <div className="widget-signature-footer">
+                {this.props.onCancel ? (
+                    <button
+                        type="button"
+                        className="btn mx-button btn-default widget-signature-footer-cancel"
+                        onClick={this.props.onCancel}
+                    >
+                        {this.props.cancelButtonCaption || "Cancel"}
+                    </button>
+                ) : null}
+                <button
+                    type="button"
+                    className={classNames("btn mx-button btn-primary widget-signature-footer-save", {
+                        "widget-signature-footer-save--empty": !this.state.hasSignature
+                    })}
+                    onClick={this.handleSaveClick}
+                    disabled={!this.props.isSaveEnabled}
+                >
+                    {this.props.saveButtonCaption || this.props.saveButtonCaptionDefault || "Save"}
+                </button>
             </div>
         );
     }
@@ -169,6 +231,9 @@ export class Signature extends PureComponent<SignatureProps, SignatureState> {
                 onEnd: this.handleSignEnd,
                 ...this.signaturePadOptions()
             });
+            // signature_pad 4 reports strokes as events (its onBegin/onEnd options are gone).
+            this.signaturePad.addEventListener("beginStroke", this.handleStrokeBegin);
+            this.signaturePad.addEventListener("endStroke", this.handleStrokeEnd);
             this.applyMode();
             this.observeResize();
         }
@@ -195,6 +260,9 @@ export class Signature extends PureComponent<SignatureProps, SignatureState> {
     }
 
     componentDidUpdate(prevProps: SignatureProps): void {
+        if (prevProps.validationMessage !== this.props.validationMessage && this.state.messageDismissed) {
+            this.setState({ messageDismissed: false });
+        }
         if (this.signaturePad) {
             if (prevProps.clearSignature !== this.props.clearSignature && this.props.clearSignature) {
                 this.clearCanvas();
@@ -260,11 +328,34 @@ export class Signature extends PureComponent<SignatureProps, SignatureState> {
         }
     };
 
+    // Draw mode: there is ink from the first stroke on, so Save looks ready and the "sign first" message goes.
+    private handleStrokeBegin = (): void => {
+        if (this.state.mode !== "draw") {
+            return;
+        }
+        if (!this.state.hasSignature || (this.props.validationMessage && !this.state.messageDismissed)) {
+            this.setState({ hasSignature: true, messageDismissed: !!this.props.validationMessage });
+        }
+    };
+
+    private handleStrokeEnd = (): void => {
+        if (this.state.mode !== "draw") {
+            return;
+        }
+        if (this.props.validationMessage && this.props.onValidationClear) {
+            this.props.onValidationClear();
+        }
+    };
+
     private setMode(mode: "draw" | "type"): void {
         if (mode === this.state.mode) {
             return;
         }
-        this.setState({ mode }, () => this.applyMode());
+        // Switching clears the canvas: only a typed name carries over.
+        this.setState(
+            { mode, hasSignature: mode === "type" && this.state.typedText.trim().length > 0 },
+            () => this.applyMode()
+        );
     }
 
     private applyMode(): void {
@@ -289,6 +380,9 @@ export class Signature extends PureComponent<SignatureProps, SignatureState> {
         const text = event.target.value;
         this.setState({ typedText: text, hasSignature: text.trim().length > 0 }, () => {
             this.renderTypedSignature(text);
+            if (text.trim() && this.props.validationMessage && this.props.onValidationClear) {
+                this.props.onValidationClear();
+            }
             if (this.props.onSignEndAction && text.trim()) {
                 this.props.onSignEndAction(this.signaturePad.toDataURL());
             }
@@ -334,8 +428,21 @@ export class Signature extends PureComponent<SignatureProps, SignatureState> {
         }
     };
 
+    // Blank = nothing drawn (draw mode) or no typed text (type mode). The canvas always exports a PNG,
+    // even when empty, so emptiness has to be decided here rather than from the data URL.
+    private isBlank(): boolean {
+        if (this.state.mode === "type") {
+            return !this.state.typedText.trim();
+        }
+        return !this.signaturePad || this.signaturePad.isEmpty();
+    }
+
     private handleSaveClick = (): void => {
         if (!this.props.onSave) {
+            return;
+        }
+        if (this.isBlank()) {
+            this.props.onSave(undefined);
             return;
         }
         const dataUrl = this.canvasNode ? this.canvasNode.toDataURL("image/png") : undefined;

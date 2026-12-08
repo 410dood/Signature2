@@ -14,6 +14,8 @@ export type WidthUnitEnum = "percentage" | "pixels";
 
 export type HeightUnitEnum = "percentageOfWidth" | "pixels" | "percentageOfParent";
 
+export type SaveButtonPlacementEnum = "toolbar" | "footer";
+
 export interface SignatureContainerProps {
     name: string;
     class: string;
@@ -47,6 +49,9 @@ export interface SignatureContainerProps {
     gridCellHeight: number;
     gridCellWidth: number;
     gridBorderWidth: number;
+    saveButtonPlacement: SaveButtonPlacementEnum;
+    cancelButtonCaption: string;
+    onCancelAction?: ActionValue;
 }
 
 export interface SignaturePreviewProps {
@@ -88,4 +93,7 @@ export interface SignaturePreviewProps {
     gridCellHeight: number | null;
     gridCellWidth: number | null;
     gridBorderWidth: number | null;
+    saveButtonPlacement: SaveButtonPlacementEnum;
+    cancelButtonCaption: string;
+    onCancelAction: {} | null;
 }

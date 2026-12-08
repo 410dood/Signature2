@@ -28,6 +28,8 @@ export function preview(props: SignaturePreviewProps): ReactElement {
             saveButtonCaption={props.saveButtonCaption || props.saveButtonCaptionDefault}
             saveButtonCaptionDefault={props.saveButtonCaptionDefault}
             isSaveEnabled={true}
+            saveButtonPlacement={props.saveButtonPlacement}
+            cancelButtonCaption={props.cancelButtonCaption}
             showHeader={props.showHeader}
             headerText={props.headerText || props.headerTextDefault}
             showWatermark={props.showWatermark}

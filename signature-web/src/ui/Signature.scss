@@ -99,6 +99,46 @@
         cursor: pointer;
     }
 
+    /* Nothing drawn or typed yet: Save looks inactive (a tap still says why). */
+    &-save--empty {
+        opacity: 0.6;
+    }
+
+    /* "Please draw or type your signature first." sits under the pad, never over the drawing area. */
+    &-message {
+        position: relative;
+        z-index: 2;
+        flex: none;
+        margin: 6px 8px 8px;
+        padding: 6px 10px;
+        border-radius: 6px;
+        background: #fdecea;
+        color: #b42318;
+        font-size: 13px;
+        line-height: 1.35;
+    }
+
+    &-message--dismissed {
+        visibility: hidden;
+    }
+
+    /* Footer placement: Cancel + primary Save under the pad, like a Mendix pop-up footer.
+       Button colours come from the app theme (.btn-default / .btn-primary). */
+    &-footer {
+        flex: none;
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 8px;
+        padding: 8px;
+        position: relative;
+        z-index: 2;
+    }
+
+    &-footer-save--empty {
+        opacity: 0.6;
+    }
+
     &-save:disabled {
         opacity: 0.6;
         cursor: not-allowed;
@@ -124,5 +164,11 @@
 
     .alert {
         position: absolute;
+        /* Above the header/controls so validation messages (e.g. blank save) are readable. */
+        z-index: 3;
+        top: 8px;
+        left: 8px;
+        right: 8px;
+        margin: 0;
     }
 }

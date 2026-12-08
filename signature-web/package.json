@@ -1,7 +1,7 @@
 {
   "name": "signature-web",
   "widgetName": "SignatureWeb",
-  "version": "3.0.0",
+  "version": "3.2.0",
   "description": "React compatible version of signature widget.",
   "author": "Olari",
   "engines": {

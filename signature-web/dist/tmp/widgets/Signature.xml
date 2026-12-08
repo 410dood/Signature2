@@ -171,6 +171,25 @@
             <category>Grid</category>
             <description>Grid border line width (pixels)</description>
         </property>
+        <property key="saveButtonPlacement" type="enumeration" defaultValue="toolbar">
+            <caption>Save button placement</caption>
+            <category>Save</category>
+            <description>Toolbar: the small Save button next to Draw/Type/Clear (default). Footer: a row under the pad with a primary Save button on the right, like a Mendix pop-up footer.</description>
+            <enumerationValues>
+                <enumerationValue key="toolbar">In the toolbar</enumerationValue>
+                <enumerationValue key="footer">Footer row under the pad</enumerationValue>
+            </enumerationValues>
+        </property>
+        <property key="cancelButtonCaption" type="string" defaultValue="Cancel">
+            <caption>Cancel caption</caption>
+            <category>Save</category>
+            <description>Caption of the Cancel button in the footer row.</description>
+        </property>
+        <property key="onCancelAction" type="action" required="false">
+            <caption>On cancel</caption>
+            <category>Save</category>
+            <description>Footer placement only: when set, a Cancel button is shown left of Save and runs this action. Nothing is saved.</description>
+        </property>
         <systemProperty key="Editability" />
     </properties>
 </widget>

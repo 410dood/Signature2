@@ -17,6 +17,9 @@ export function SignatureWeb(props: SignatureContainerProps): ReactElement {
             saveButtonCaption={props.saveButtonCaption}
             saveButtonCaptionDefault={props.saveButtonCaptionDefault}
             onSaveAction={props.onSaveAction}
+            saveButtonPlacement={props.saveButtonPlacement}
+            cancelButtonCaption={props.cancelButtonCaption}
+            onCancelAction={props.onCancelAction}
             showHeader={props.showHeader}
             headerText={props.headerText}
             headerTextDefault={props.headerTextDefault}

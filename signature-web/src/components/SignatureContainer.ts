@@ -1,4 +1,4 @@
-import { CSSProperties, createElement, ReactElement, useCallback, useMemo, useRef } from "react";
+import { CSSProperties, createElement, ReactElement, useCallback, useMemo, useRef, useState } from "react";
 import { ActionValue, DynamicValue, EditableValue, ValueStatus } from "mendix";
 
 import { Dimensions } from "./SizeContainer";
@@ -15,6 +15,9 @@ export interface SignatureContainerProps extends Dimensions {
     saveButtonCaption?: DynamicValue<string>;
     saveButtonCaptionDefault: string;
     onSaveAction?: ActionValue;
+    saveButtonPlacement?: "toolbar" | "footer";
+    cancelButtonCaption?: string;
+    onCancelAction?: ActionValue;
     showHeader: boolean;
     headerText?: DynamicValue<string>;
     headerTextDefault: string;
@@ -55,6 +58,9 @@ export function SignatureContainer(props: SignatureContainerProps): ReactElement
         saveButtonCaption,
         saveButtonCaptionDefault,
         onSaveAction,
+        saveButtonPlacement,
+        cancelButtonCaption,
+        onCancelAction,
         showHeader,
         headerText,
         headerTextDefault,
@@ -89,12 +95,14 @@ export function SignatureContainer(props: SignatureContainerProps): ReactElement
 
     // The widget binds to the data-view context object. The On save action is the only
     // persistence path, so warn at design/run time if it is missing.
+    const [blankSaveMessage, setBlankSaveMessage] = useState("");
     const alertMessage = useMemo(() => {
         if (!onSaveAction) {
             return `${friendlyId}: Configure an On save action so the signature can be persisted.`;
         }
         return "";
     }, [friendlyId, onSaveAction]);
+    const clearBlankSaveMessage = useCallback((): void => setBlankSaveMessage(""), []);
 
     const watermarkText = useMemo(() => {
         if (!watermarkAttribute || watermarkAttribute.status !== ValueStatus.Available) {
@@ -150,6 +158,7 @@ export function SignatureContainer(props: SignatureContainerProps): ReactElement
                 return;
             }
             lastSignatureDataUrlRef.current = base64Uri;
+            setBlankSaveMessage("");
             // Progressive update; a failed write here is surfaced on Save, not on every stroke.
             setBase64Value(toRawBase64(base64Uri));
         },
@@ -158,7 +167,14 @@ export function SignatureContainer(props: SignatureContainerProps): ReactElement
 
     const handleSave = useCallback(
         (base64Uri?: string): void => {
-            const dataUrl = base64Uri || lastSignatureDataUrlRef.current;
+            // An empty pad (nothing drawn, cleared, or no typed text) must never be saved as a signature.
+            // Do not fall back to the last stroke: after Clear or a mode switch it is stale.
+            if (!base64Uri) {
+                setBlankSaveMessage("Please draw or type your signature first.");
+                return;
+            }
+            setBlankSaveMessage("");
+            const dataUrl = base64Uri;
             const executeAction = (): void => {
                 if (!isReadOnly && onSaveAction?.canExecute) {
                     onSaveAction.execute();
@@ -182,6 +198,13 @@ export function SignatureContainer(props: SignatureContainerProps): ReactElement
         [friendlyId, isReadOnly, onSaveAction, setBase64Value]
     );
 
+    // Cancel only runs its action: nothing is written to the attributes.
+    const handleCancel = useCallback((): void => {
+        if (onCancelAction?.canExecute) {
+            onCancelAction.execute();
+        }
+    }, [onCancelAction]);
+
     const clearSignature =
         hasSignatureAttribute?.status === ValueStatus.Available ? hasSignatureAttribute.value === false : false;
 
@@ -197,6 +220,8 @@ export function SignatureContainer(props: SignatureContainerProps): ReactElement
         className,
         wrapperStyle,
         alertMessage,
+        validationMessage: blankSaveMessage,
+        onValidationClear: clearBlankSaveMessage,
         clearSignature,
         readOnly: isReadOnly,
         onSignEndAction: handleSignEnd,
@@ -208,6 +233,9 @@ export function SignatureContainer(props: SignatureContainerProps): ReactElement
         saveButtonCaptionDefault,
         onSave: handleSave,
         isSaveEnabled: !!onSaveAction?.canExecute && !isReadOnly,
+        saveButtonPlacement,
+        cancelButtonCaption,
+        onCancel: onCancelAction?.canExecute ? handleCancel : undefined,
         showHeader,
         headerText: headerTextValue,
         showWatermark: shouldShowWatermark,
